@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import type { Asymptotes, GraphRange, TransformStep } from '../types';
 import { composeSteps, evaluateAffine, transformAsymptotes } from '../lib/transforms';
 
@@ -202,6 +202,7 @@ export function GraphCanvas({
 }: GraphCanvasProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const dragRef = useRef<{ x: number; y: number; range: GraphRange } | null>(null);
+  const clipId = useId().replace(/:/g, '');
   const plotWidth = VIEWBOX.width - VIEWBOX.left - VIEWBOX.right;
   const plotHeight = VIEWBOX.height - VIEWBOX.top - VIEWBOX.bottom;
   const affine = useMemo(() => composeSteps(steps), [steps]);
@@ -290,12 +291,12 @@ export function GraphCanvas({
         onWheel={handleWheel}
       >
         <defs>
-          <clipPath id="plot-clip"><rect x={VIEWBOX.left} y={VIEWBOX.top} width={plotWidth} height={plotHeight} /></clipPath>
+          <clipPath id={clipId}><rect x={VIEWBOX.left} y={VIEWBOX.top} width={plotWidth} height={plotHeight} /></clipPath>
         </defs>
         <rect className="plot-background" x={VIEWBOX.left} y={VIEWBOX.top} width={plotWidth} height={plotHeight} rx="4" />
         {xTicks.map((value) => <line key={`xgrid-${value}`} className="grid-line" x1={toX(value)} x2={toX(value)} y1={VIEWBOX.top} y2={VIEWBOX.top + plotHeight} />)}
         {yTicks.map((value) => <line key={`ygrid-${value}`} className="grid-line" y1={toY(value)} y2={toY(value)} x1={VIEWBOX.left} x2={VIEWBOX.left + plotWidth} />)}
-        <g clipPath="url(#plot-clip)">
+        <g clipPath={`url(#${clipId})`}>
           {asymptoteLines.map((line, index) => line.axis === 'v' ? (
             <line key={`asym-v-${index}`} className="asymptote" stroke={line.color} x1={toX(line.value)} x2={toX(line.value)} y1={VIEWBOX.top} y2={VIEWBOX.top + plotHeight} />
           ) : (

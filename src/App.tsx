@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Formula } from './components/Formula';
 import { GraphCanvas } from './components/GraphCanvas';
 import { compileFunction, detectReciprocalAsymptotes, expressionToLatex, type ConstantValues } from './lib/math';
@@ -7,6 +7,8 @@ import type { GraphRange, TransformKind, TransformStep } from './types';
 
 type Language = 'zh' | 'en';
 type Topic = 'translate' | 'scale' | 'axis-reflect' | 'line-reflect' | 'mix';
+
+type Lesson = { tag: string; rule: string; reading: string; warning: string };
 
 const initialRange: GraphRange = { xmin: -8, xmax: 8, ymin: -6, ymax: 6 };
 const examples = [
@@ -62,7 +64,6 @@ function NumericField({
 
 function App() {
   const [language, setLanguage] = useState<Language>('zh');
-  const [topic, setTopic] = useState<Topic>('translate');
   const [expression, setExpression] = useState('k(x - p)^2 + q');
   const [constants, setConstants] = useState<ConstantValues>({ k: '1', p: '0', q: '0', m: '1', n: '0' });
   const [translation, setTranslation] = useState({ dx: 2, dy: 1 });
@@ -81,37 +82,54 @@ function App() {
   const rawLatex = useMemo(() => expressionToLatex(expression), [expression]);
   const asymptotes = useMemo(() => detectReciprocalAsymptotes(expression, constants), [expression, constants]);
 
-  const activeSteps = useMemo<TransformStep[]>(() => {
-    if (topic === 'translate') {
-      return [{ id: 'translation-preview', kind: 'translate', dx: translation.dx, dy: translation.dy }];
-    }
-    if (topic === 'scale') {
-      return [
-        { id: 'scale-x-preview', kind: 'scale-x', factor: scaling.x },
-        { id: 'scale-y-preview', kind: 'scale-y', factor: scaling.y },
-      ];
-    }
-    if (topic === 'axis-reflect') {
-      return [
-        ...(axisReflection.x ? [{ id: 'reflect-x-preview', kind: 'reflect-x' as const }] : []),
-        ...(axisReflection.y ? [{ id: 'reflect-y-preview', kind: 'reflect-y' as const }] : []),
-      ];
-    }
-    if (topic === 'line-reflect') {
-      return [{
-        id: 'line-reflection-preview',
-        kind: lineReflection.orientation === 'horizontal' ? 'reflect-horizontal' : 'reflect-vertical',
-        c: lineReflection.c,
-      }];
-    }
-    return mixSteps;
-  }, [axisReflection, lineReflection, mixSteps, scaling, topic, translation]);
+  useEffect(() => {
+    const targetId = window.location.hash.slice(1);
+    if (!targetId) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => document.getElementById(targetId)?.scrollIntoView());
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
-  const affine = useMemo(() => composeSteps(activeSteps), [activeSteps]);
-  const targetLatex = useMemo(() => affineFormula('f', affine), [affine]);
+  const translationSteps = useMemo<TransformStep[]>(
+    () => [{ id: 'translation-preview', kind: 'translate', dx: translation.dx, dy: translation.dy }],
+    [translation],
+  );
+  const scaleSteps = useMemo<TransformStep[]>(
+    () => [
+      { id: 'scale-x-preview', kind: 'scale-x', factor: scaling.x },
+      { id: 'scale-y-preview', kind: 'scale-y', factor: scaling.y },
+    ],
+    [scaling],
+  );
+  const axisReflectionSteps = useMemo<TransformStep[]>(
+    () => [
+      ...(axisReflection.x ? [{ id: 'reflect-x-preview', kind: 'reflect-x' as const }] : []),
+      ...(axisReflection.y ? [{ id: 'reflect-y-preview', kind: 'reflect-y' as const }] : []),
+    ],
+    [axisReflection],
+  );
+  const lineReflectionSteps = useMemo<TransformStep[]>(
+    () => [{
+      id: 'line-reflection-preview',
+      kind: lineReflection.orientation === 'horizontal' ? 'reflect-horizontal' : 'reflect-vertical',
+      c: lineReflection.c,
+    }],
+    [lineReflection],
+  );
 
-  const lesson = useMemo(() => {
-    switch (topic) {
+  const stepsFor = (section: Topic): TransformStep[] => {
+    switch (section) {
+      case 'translate': return translationSteps;
+      case 'scale': return scaleSteps;
+      case 'axis-reflect': return axisReflectionSteps;
+      case 'line-reflect': return lineReflectionSteps;
+      case 'mix': return mixSteps;
+    }
+  };
+
+  const lessonFor = (section: Topic): Lesson => {
+    switch (section) {
       case 'translate':
         return {
           tag: t('Part 1 · 平移', 'Part 1 · Translation'),
@@ -129,7 +147,7 @@ function App() {
       case 'axis-reflect':
         return {
           tag: t('Part 3 · 關於座標軸反射', 'Part 3 · Axis reflection'),
-          rule: 'y=-f(x)\quad\text{or}\quad y=f(-x)',
+          rule: 'y=-f(x)\\quad\\text{or}\\quad y=f(-x)',
           reading: t('負號在函數外：關於 x 軸；負號在 x：關於 y 軸。', 'A negative outside reflects in x-axis; a negative in x reflects in y-axis.'),
           warning: t('常見錯誤：只看負號，不辨別它在函數內或外。', 'Common trap: seeing a minus sign but not its position.'),
         };
@@ -140,7 +158,7 @@ function App() {
           reading: t('反射線會在圖上以紫色虛線標示；兩邊的垂直／水平距離相等。', 'The purple dashed line is the mirror; perpendicular distances on its two sides are equal.'),
           warning: t('常見錯誤：把 y=c 和 x=c 的公式互換。', 'Common trap: interchanging the formulas for y=c and x=c.'),
         };
-      default:
+      case 'mix':
         return {
           tag: t('Part 5 · 混合版', 'Part 5 · Mixed transformations'),
           rule: 'g(x)=A\\,f\\!\\left(\\frac{x-B}{C}\\right)+D',
@@ -148,7 +166,7 @@ function App() {
           warning: t('常見錯誤：交換變換次序。一般而言，次序改變會得到不同圖像。', 'Common trap: swapping the order. In general, a new order gives a different graph.'),
         };
     }
-  }, [lineReflection.orientation, t, topic]);
+  };
 
   const draftStep = (): TransformStep => {
     const id = `mix-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -194,8 +212,8 @@ function App() {
     });
   };
 
-  const renderTopicControls = () => {
-    if (topic === 'translate') {
+  const renderTopicControls = (section: Topic) => {
+    if (section === 'translate') {
       return <div className="control-stack">
         <p>{t('正數代表向右／向上；負數代表向左／向下。', 'Positive values mean right/up; negative values mean left/down.')}</p>
         <div className="input-pair">
@@ -208,7 +226,7 @@ function App() {
         </div>
       </div>;
     }
-    if (topic === 'scale') {
+    if (section === 'scale') {
       return <div className="control-stack">
         <p>{t('比例大於 1 為放大；介乎 0 與 1 為縮小。', 'A factor above 1 enlarges; a factor between 0 and 1 reduces.')}</p>
         <div className="input-pair">
@@ -221,7 +239,7 @@ function App() {
         </div>
       </div>;
     }
-    if (topic === 'axis-reflect') {
+    if (section === 'axis-reflect') {
       return <div className="axis-toggle-grid">
         <button className={axisReflection.x ? 'active' : ''} onClick={() => setAxisReflection((current) => ({ ...current, x: !current.x }))} aria-pressed={axisReflection.x}>
           <span>↕</span>{t('關於 x 軸', 'in x-axis')}
@@ -231,7 +249,7 @@ function App() {
         </button>
       </div>;
     }
-    if (topic === 'line-reflect') {
+    if (section === 'line-reflect') {
       return <div className="control-stack">
         <div className="segmented-control">
           <button className={lineReflection.orientation === 'horizontal' ? 'selected' : ''} onClick={() => setLineReflection((current) => ({ ...current, orientation: 'horizontal' }))}>{t('水平線 y=c', 'Horizontal y=c')}</button>
@@ -286,18 +304,18 @@ function App() {
         <div className="masthead-index">DSE / ALGEBRA / 04</div>
         <div>
           <p className="eyebrow">{t('動手推導，而非只記規則', 'Derive it. Do not merely memorise it.')}</p>
-          <h1>{t('把每一次圖像變換，看得一清二楚。', 'See every graph transformation clearly.')}</h1>
+          <h1>{t('把五種變換，完整展開在一張工作紙上。', 'Keep all five transformations open on one worksheet.')}</h1>
         </div>
-        <p className="masthead-note">{t('輸入函數、設定常數，然後以圖像和代數式同步檢查每一步。', 'Enter a function, set constants, and inspect each step in both graph and algebra.')}</p>
+        <p className="masthead-note">{t('同一條原始函數會同步套用至五個 Part；點選下方導覽可跳至指定章節。', 'The same original function feeds all five parts; use the navigation below to jump to a chapter.')}</p>
       </section>
 
-      <nav className="topic-nav" aria-label={t('變換專題', 'Transformation topics')}>
-        {topicMeta.map((item) => <button key={item.id} className={topic === item.id ? 'active' : ''} onClick={() => setTopic(item.id)}><span>{item.index}</span><b>{zh ? item.zh : item.en}</b></button>)}
+      <nav className="topic-nav" aria-label={t('變換專題章節', 'Transformation chapters')}>
+        {topicMeta.map((item) => <a key={item.id} href={`#part-${item.id}`}><span>{item.index}</span><b>{zh ? item.zh : item.en}</b><small>{t('跳至', 'Jump')}</small></a>)}
       </nav>
 
       <section id="workspace" className="workspace">
         <aside className="function-sidebar">
-          <div className="section-kicker">{t('原始函數', 'Original function')}</div>
+          <div className="section-kicker">{t('共享原始函數', 'Shared original function')}</div>
           <label className="function-entry">
             <span>f(x) =</span>
             <input value={expression} onChange={(event) => setExpression(event.target.value)} placeholder="e.g. k(x-p)^2+q" spellCheck="false" />
@@ -316,39 +334,48 @@ function App() {
             </div>
           </div>
 
+          <div className="shared-note"><span>↻</span>{t('修改後會即時同步至下方所有五個 Part。', 'Changes redraw all five parts below immediately.')}</div>
           <div className="view-controls">
-            <div><b>{t('檢視座標平面', 'View coordinate plane')}</b><span>{t('拖曳可平移；滾輪可縮放。', 'Drag to pan; scroll to zoom.')}</span></div>
+            <div><b>{t('同步檢視座標平面', 'Synchronized graph view')}</b><span>{t('拖曳任一圖像可平移；滾輪可縮放全部圖像。', 'Drag any graph to pan; scroll to zoom every graph.')}</span></div>
             <div className="view-buttons"><button onClick={() => zoom(0.8)} aria-label={t('放大', 'Zoom in')}>＋</button><button onClick={() => zoom(1.25)} aria-label={t('縮小', 'Zoom out')}>−</button><button onClick={() => setRange(initialRange)}>{t('重設', 'Reset')}</button></div>
             <label className="toggle-row"><input type="checkbox" checked={showIntermediate} onChange={(event) => setShowIntermediate(event.target.checked)} /><span>{t('顯示中間圖像', 'Show intermediate graphs')}</span></label>
           </div>
         </aside>
 
-        <div className="main-workspace">
-          <section className="lesson-card">
-            <div><span className="lesson-tag">{lesson.tag}</span><h2>{topicMeta.find((item) => item.id === topic)?.[zh ? 'zh' : 'en']}</h2></div>
-            <div className="lesson-rule"><Formula latex={lesson.rule} block /></div>
-            <div className="lesson-copy"><p><b>{t('判讀：', 'Read it: ')}</b>{lesson.reading}</p><p><b>{t('易錯位：', 'Watch out: ')}</b>{lesson.warning}</p></div>
-          </section>
+        <div className="main-workspace" aria-label={t('五個完整變換工作區', 'Five complete transformation workspaces')}>
+          {topicMeta.map((item) => {
+            const steps = stepsFor(item.id);
+            const affine = composeSteps(steps);
+            const lesson = lessonFor(item.id);
+            return <section className={`chapter-section chapter-${item.id}`} id={`part-${item.id}`} key={item.id} aria-labelledby={`chapter-title-${item.id}`}>
+              <div className="chapter-rail"><span>{item.index}</span><div><b>{t('完整工作區', 'Full workspace')}</b><small>{t('所有控制、公式與圖像均在此保留。', 'Controls, formulae, and graph remain open here.')}</small></div></div>
+              <section className="lesson-card">
+                <div><span className="lesson-tag">{lesson.tag}</span><h2 id={`chapter-title-${item.id}`}>{zh ? item.zh : item.en}</h2></div>
+                <div className="lesson-rule"><Formula latex={lesson.rule} block /></div>
+                <div className="lesson-copy"><p><b>{t('判讀：', 'Read it: ')}</b>{lesson.reading}</p><p><b>{t('易錯位：', 'Watch out: ')}</b>{lesson.warning}</p></div>
+              </section>
 
-          <section className="control-card">
-            <div className="card-heading"><span>{t('即時控制', 'Live controls')}</span><p>{t('改動後即時重繪', 'Replots immediately')}</p></div>
-            {renderTopicControls()}
-          </section>
+              <section className="control-card">
+                <div className="card-heading"><span>{t('即時控制', 'Live controls')}</span><p>{t('改動後即時重繪', 'Replots immediately')}</p></div>
+                {renderTopicControls(item.id)}
+              </section>
 
-          <section className="formula-strip">
-            <div><small>{t('起點', 'Start')}</small><Formula latex={`f(x)=${rawLatex}`} block /></div>
-            <span className="formula-arrow">→</span>
-            <div className="result-formula"><small>{t('目前結果', 'Current result')}</small><Formula latex={`g(x)=${targetLatex}`} block /></div>
-          </section>
+              <section className="formula-strip">
+                <div><small>{t('起點', 'Start')}</small><Formula latex={`f(x)=${rawLatex}`} block /></div>
+                <span className="formula-arrow">→</span>
+                <div className="result-formula"><small>{t('本 Part 結果', 'This part result')}</small><Formula latex={`g(x)=${affineFormula('f', affine)}`} block /></div>
+              </section>
 
-          <GraphCanvas evaluator={compiled.evaluator} steps={activeSteps} range={range} onRangeChange={setRange} showIntermediate={showIntermediate} originalAsymptotes={asymptotes} language={language} />
+              <GraphCanvas evaluator={compiled.evaluator} steps={steps} range={range} onRangeChange={setRange} showIntermediate={showIntermediate} originalAsymptotes={asymptotes} language={language} />
+            </section>;
+          })}
 
           <section className="exact-note">
-            <span>∴</span><p>{t('圖像標記以符號表示：X₁… 為 x 截距、Y 為 y 截距、MAX / MIN 為極值、I 為拐點。相應精確關係可由上方的 LaTeX 函數式直接讀取；漸近線以點線標示。', 'Graph labels are symbolic: X₁… are x-intercepts, Y is the y-intercept, MAX / MIN are extrema, and I marks inflection. Their exact relationships are read from the LaTeX function formula above; asymptotes are dotted.')}</p>
+            <span>∴</span><p>{t('圖像標記以符號表示：X₁… 為 x 截距、Y 為 y 截距、MAX / MIN 為極值、I 為拐點。相應精確關係可由各 Part 上方的 LaTeX 函數式直接讀取；漸近線以點線標示。', 'Graph labels are symbolic: X₁… are x-intercepts, Y is the y-intercept, MAX / MIN are extrema, and I marks inflection. Their exact relationships are read from each part’s LaTeX function formula above; asymptotes are dotted.')}</p>
           </section>
         </div>
       </section>
-      <footer><span>© DSE Function Transformation Studio</span><span>{t('以香港 DSE 課程用語編寫', 'Written with HKDSE course terminology')}</span></footer>
+      <footer><span>© DSE Function Transformation Studio</span><span>{t('以香港 DSE 課程用語編寫 · 全部五個 Part 於此頁展開', 'Written with HKDSE course terminology · all five parts open on this page')}</span></footer>
     </main>
   );
 }
