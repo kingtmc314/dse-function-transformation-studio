@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="DSE graph mark">
+  <rect width="128" height="128" rx="24" fill="#17324d"/>
+  <path d="M20 94H108M34 108V20" stroke="#f5f0e6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M38 86C49 82 54 55 64 54C76 53 75 84 90 79C98 76 102 58 108 41" fill="none" stroke="#c63d3d" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="64" cy="54" r="5" fill="#f2bd58"/>
+</svg>
