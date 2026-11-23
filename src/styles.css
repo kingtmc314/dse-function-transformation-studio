@@ -214,3 +214,70 @@ footer { display: flex; justify-content: space-between; gap: 20px; padding: 20px
 @media (max-width: 560px) {
   main { width: min(100% - 22px, 540px); }.site-header { min-height: 70px; }.brand em { font-size: 13px; }.dse-tag { display: none; }.header-actions { gap: 6px; }.masthead { padding-top: 26px; } h1 { font-size: 35px; }.topic-nav { margin: 0 -11px; }.workspace { padding-top: 20px; }.function-sidebar { padding: 20px 16px; }.constants-grid { grid-template-columns: repeat(3, 1fr); }.input-pair, .slider-pair, .axis-toggle-grid { grid-template-columns: 1fr; }.axis-toggle-grid button { min-height: 52px; }.formula-strip { grid-template-columns: 1fr; gap: 8px; }.formula-arrow { transform: rotate(90deg); }.gesture-hint { display: none; }.mix-form { align-items: stretch; }.select-field, .mix-form .numeric-field { width: 100%; }.add-step { width: 100%; }.mix-step { grid-template-columns: 27px 1fr; }.step-actions { grid-column: 2; }.feature-key { gap: 6px 10px; }footer { flex-direction: column; gap: 5px; }.graph-svg { min-height: 250px; }
 }
+
+/* Mixed playback and numerical inspection retain the paper/annotation visual language. */
+.animation-panel { padding: 19px 23px; border: 1px solid var(--line); border-left: 4px solid var(--red); background: var(--paper-light); }
+.animation-panel .card-heading { gap: 16px; align-items: flex-start; }
+.animation-panel .card-heading p { max-width: 320px; line-height: 1.6; text-align: right; }
+.playback-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.playback-buttons button { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); background: #f6f0e7; font-size: 12px; font-weight: 700; }
+.playback-buttons button.play-button { border-color: var(--red); background: var(--red); color: white; }
+.playback-buttons button:disabled { opacity: .4; cursor: not-allowed; }
+.playback-buttons label { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-left: auto; }
+.playback-buttons select { padding: 8px; border: 1px solid var(--line); color: var(--ink); background: white; }
+.playback-progress { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 12px; margin: 17px 0; color: var(--red); font-size: 12px; font-weight: 700; }
+.playback-stage { min-width: 0; padding: 13px; border: 1px dashed var(--line); background: #f7f1e6; overflow-x: auto; }
+.playback-stage strong { display: block; font-size: 12px; color: var(--red); margin-bottom: 8px; }
+.playback-note { color: var(--ink-soft); font-size: 11px; line-height: 1.7; margin-bottom: 0; }
+.mix-step.is-active { border-left-color: var(--red); background: #f9e7e2; }
+.mix-step > div { min-width: 0; }
+.mix-step > div:nth-child(2) { overflow-x: auto; }
+.step-number.stage-jump { border: 0; background: transparent; min-height: 40px; padding: 0; }
+.curve-inspector { padding: 13px 16px; border-top: 1px solid var(--line); font-size: 12px; }
+.curve-inspector summary { cursor: pointer; color: var(--red-dark); font-weight: 700; }
+.curve-inspector p { font-size: 11px; line-height: 1.7; color: var(--ink-soft); }
+.probe-controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.probe-controls label { display: inline-flex; gap: 6px; align-items: center; }
+.probe-controls input[type="number"] { width: 90px; padding: 7px; border: 1px solid var(--line); background: #fffdf8; }
+.probe-controls input[type="checkbox"] { accent-color: var(--red); }
+.coordinate-proof { overflow-x: auto; margin: 12px 0; }
+.feature-table-wrap { max-height: 270px; overflow: auto; }
+.feature-table { border-collapse: collapse; width: 100%; text-align: left; font: 11px/1.5 ui-monospace, monospace; }
+.feature-table th, .feature-table td { border-bottom: 1px solid var(--line); padding: 6px 10px; }
+.feature-table th { color: var(--red); background: #f5f0e6; }
+.tangent-line { stroke: var(--purple); stroke-width: 1.6; stroke-dasharray: 9 4; }
+.hole-marker { fill: #fffdf8; stroke-width: 2; }
+.point-correspondence { stroke: var(--ink-soft); stroke-width: 1; stroke-dasharray: 3 5; }
+.graph-domain-note { padding: 0 16px; color: var(--red); font-size: 12px; line-height: 1.6; }
+.math-mode-controls { display: grid; gap: 10px; padding: 12px 0; }
+.math-mode-controls label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
+.math-mode-controls select { max-width: 160px; padding: 6px; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); }
+.numeric-function-preview { border-top: 1px dotted var(--line); padding-top: 10px; margin-top: 10px; overflow-x: auto; }
+.numeric-function-preview small { display: block; color: var(--teal); font-size: 10px; margin-bottom: 8px; }
+@media (max-width: 560px) {
+  .animation-panel { padding: 16px; }
+  .animation-panel .card-heading { flex-direction: column; gap: 8px; }
+  .animation-panel .card-heading p { text-align: left; }
+  .playback-buttons { gap: 6px; }
+  .playback-buttons button { flex: 1 0 28%; }
+  .playback-buttons label { margin-left: 0; }
+  .playback-progress { grid-template-columns: 1fr; gap: 7px; }
+  .step-actions button { min-height: 36px; min-width: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+}
+
+@media (min-width: 841px) {
+  .function-sidebar { top: 72px; max-height: calc(100vh - 88px); overflow-y: auto; scrollbar-width: thin; }
+  .lesson-card { grid-template-columns: minmax(150px, .6fr) minmax(0, 1.4fr); }
+  .lesson-copy { grid-column: 1 / -1; border-top: 1px solid rgba(255,255,255,.2); padding-top: 10px; }
+  .lesson-rule { border-right: 0; }
+}
+.add-step:disabled { opacity: .4; cursor: not-allowed; }
+
+.graph-view-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
+.graph-view-actions button { min-height: 34px; padding: 5px 9px; background: #f5f0e6; color: var(--red-dark); border: 1px solid var(--line); font-size: 11px; }
+.graph-view-actions button:disabled { opacity: .4; cursor: not-allowed; }
+@media (max-width: 840px) { .graph-view-actions { justify-content: flex-start; } }

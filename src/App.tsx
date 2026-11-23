@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Formula } from './components/Formula';
 import { GraphCanvas } from './components/GraphCanvas';
-import { compileFunction, detectReciprocalAsymptotes, expressionToLatex, type ConstantValues } from './lib/math';
+import { AnimationControls, useTransformationPlayback } from './components/AnimationControls';
+import { MixedGuide } from './components/MixedGuide';
+import { compileFunction, detectReciprocalAsymptotes, expressionToLatex, type ConstantValues, type MathOptions } from './lib/math';
 import { affineFormula, composeSteps, numberToLatex } from './lib/transforms';
+import { constrainRange } from './lib/graphGeometry';
 import type { GraphRange, TransformKind, TransformStep } from './types';
 
 type Language = 'zh' | 'en';
@@ -75,12 +78,14 @@ function App() {
   const [mixValues, setMixValues] = useState({ a: 2, b: 1 });
   const [showIntermediate, setShowIntermediate] = useState(true);
   const [range, setRange] = useState<GraphRange>(initialRange);
+  const [mathOptions, setMathOptions] = useState<MathOptions>({ angleUnit: 'radians', logBase: '10' });
+  const playback = useTransformationPlayback(mixSteps, `${expression}|${JSON.stringify(constants)}|${JSON.stringify(mathOptions)}`);
 
   const zh = language === 'zh';
   const t = (chinese: string, english: string) => (zh ? chinese : english);
-  const compiled = useMemo(() => compileFunction(expression, constants, language), [expression, constants, language]);
-  const rawLatex = useMemo(() => expressionToLatex(expression), [expression]);
-  const asymptotes = useMemo(() => detectReciprocalAsymptotes(expression, constants), [expression, constants]);
+  const compiled = useMemo(() => compileFunction(expression, constants, language, mathOptions), [expression, constants, language, mathOptions]);
+  const rawLatex = useMemo(() => expressionToLatex(expression, mathOptions), [expression, mathOptions]);
+  const asymptotes = useMemo(() => detectReciprocalAsymptotes(expression, constants, mathOptions), [expression, constants, mathOptions]);
 
   useEffect(() => {
     const targetId = window.location.hash.slice(1);
@@ -173,7 +178,7 @@ function App() {
     switch (mixKind) {
       case 'translate': return { id, kind: 'translate', dx: mixValues.a, dy: mixValues.b };
       case 'scale-x':
-      case 'scale-y': return { id, kind: mixKind, factor: Math.max(0.05, mixValues.a) };
+      case 'scale-y': return { id, kind: mixKind, factor: mixValues.a };
       case 'reflect-vertical':
       case 'reflect-horizontal': return { id, kind: mixKind, c: mixValues.a };
       default: return { id, kind: mixKind };
@@ -182,13 +187,13 @@ function App() {
 
   const stepName = (step: TransformStep) => {
     switch (step.kind) {
-      case 'translate': return t(`平移 (${numberToLatex(step.dx ?? 0)}, ${numberToLatex(step.dy ?? 0)})`, `Translate (${numberToLatex(step.dx ?? 0)}, ${numberToLatex(step.dy ?? 0)})`);
-      case 'scale-x': return t(`沿 x 軸伸縮 ${numberToLatex(step.factor ?? 1)} 倍`, `Scale along x by ${numberToLatex(step.factor ?? 1)}`);
-      case 'scale-y': return t(`沿 y 軸伸縮 ${numberToLatex(step.factor ?? 1)} 倍`, `Scale along y by ${numberToLatex(step.factor ?? 1)}`);
+      case 'translate': return <>{t('平移 ', 'Translate ')}<Formula latex={`\\left(${numberToLatex(step.dx ?? 0)},${numberToLatex(step.dy ?? 0)}\\right)`} /></>;
+      case 'scale-x': return <>{t('沿 x 軸伸縮 ', 'Scale along x by ')}<Formula latex={numberToLatex(step.factor ?? 1)} />{t(' 倍', '')}</>;
+      case 'scale-y': return <>{t('沿 y 軸伸縮 ', 'Scale along y by ')}<Formula latex={numberToLatex(step.factor ?? 1)} />{t(' 倍', '')}</>;
       case 'reflect-x': return t('關於 x 軸反射', 'Reflect in x-axis');
       case 'reflect-y': return t('關於 y 軸反射', 'Reflect in y-axis');
-      case 'reflect-vertical': return t(`關於 x=${numberToLatex(step.c ?? 0)} 反射`, `Reflect in x=${numberToLatex(step.c ?? 0)}`);
-      case 'reflect-horizontal': return t(`關於 y=${numberToLatex(step.c ?? 0)} 反射`, `Reflect in y=${numberToLatex(step.c ?? 0)}`);
+      case 'reflect-vertical': return <>{t('關於 ', 'Reflect in ')}<Formula latex={`x=${numberToLatex(step.c ?? 0)}`} />{t(' 反射', '')}</>;
+      case 'reflect-horizontal': return <>{t('關於 ', 'Reflect in ')}<Formula latex={`y=${numberToLatex(step.c ?? 0)}`} />{t(' 反射', '')}</>;
     }
   };
 
@@ -208,7 +213,7 @@ function App() {
       const yCenter = (current.ymin + current.ymax) / 2;
       const xHalf = ((current.xmax - current.xmin) / 2) * factor;
       const yHalf = ((current.ymax - current.ymin) / 2) * factor;
-      return { xmin: xCenter - xHalf, xmax: xCenter + xHalf, ymin: yCenter - yHalf, ymax: yCenter + yHalf };
+      return constrainRange({ xmin: xCenter - xHalf, xmax: xCenter + xHalf, ymin: yCenter - yHalf, ymax: yCenter + yHalf });
     });
   };
 
@@ -230,9 +235,10 @@ function App() {
       return <div className="control-stack">
         <p>{t('比例大於 1 為放大；介乎 0 與 1 為縮小。', 'A factor above 1 enlarges; a factor between 0 and 1 reduces.')}</p>
         <div className="input-pair">
-          <NumericField label={t('沿 x 軸 b', 'Along x, b')} value={scaling.x} onChange={(x) => setScaling((current) => ({ ...current, x: Math.max(0.05, x) }))} min={0.05} max={6} step={0.25} />
-          <NumericField label={t('沿 y 軸 a', 'Along y, a')} value={scaling.y} onChange={(y) => setScaling((current) => ({ ...current, y: Math.max(0.05, y) }))} min={0.05} max={6} step={0.25} />
+          <NumericField label={t('沿 x 軸 b', 'Along x, b')} value={scaling.x} onChange={(x) => setScaling((current) => ({ ...current, x }))} min={0} step={0.25} />
+          <NumericField label={t('沿 y 軸 a', 'Along y, a')} value={scaling.y} onChange={(y) => setScaling((current) => ({ ...current, y }))} min={0} step={0.25} />
         </div>
+        {(scaling.x <= 0 || scaling.y <= 0) && <p className="input-error">{t('伸縮倍數須大於 0；如要負號效果，請使用反射。數值不會被自動改為另一個倍數。', 'Scale factors must be positive; use reflection for a negative sign. Values are not silently replaced.')}</p>}
         <div className="slider-pair">
           <label>{t('x 軸比例', 'x factor')}<input type="range" min="0.25" max="4" step="0.25" value={scaling.x} onChange={(event) => setScaling((current) => ({ ...current, x: valueOrZero(event.target.value) }))} /></label>
           <label>{t('y 軸比例', 'y factor')}<input type="range" min="0.25" max="4" step="0.25" value={scaling.y} onChange={(event) => setScaling((current) => ({ ...current, y: valueOrZero(event.target.value) }))} /></label>
@@ -266,16 +272,17 @@ function App() {
           <option value="translate">{t('平移', 'Translation')}</option><option value="scale-x">{t('沿 x 軸伸縮', 'Scale along x')}</option><option value="scale-y">{t('沿 y 軸伸縮', 'Scale along y')}</option><option value="reflect-x">{t('關於 x 軸反射', 'Reflect in x-axis')}</option><option value="reflect-y">{t('關於 y 軸反射', 'Reflect in y-axis')}</option><option value="reflect-horizontal">{t('關於 y=c 反射', 'Reflect in y=c')}</option><option value="reflect-vertical">{t('關於 x=c 反射', 'Reflect in x=c')}</option>
         </select></label>
         {mixKind === 'translate' && <><NumericField label={t('水平 h', 'Horizontal h')} value={mixValues.a} onChange={(a) => setMixValues((current) => ({ ...current, a }))} /><NumericField label={t('垂直 k', 'Vertical k')} value={mixValues.b} onChange={(b) => setMixValues((current) => ({ ...current, b }))} /></>}
-        {(mixKind === 'scale-x' || mixKind === 'scale-y') && <NumericField label={t('比例', 'Factor')} value={mixValues.a} onChange={(a) => setMixValues((current) => ({ ...current, a: Math.max(0.05, a) }))} min={0.05} step={0.25} />}
+        {(mixKind === 'scale-x' || mixKind === 'scale-y') && <NumericField label={t('比例', 'Factor')} value={mixValues.a} onChange={(a) => setMixValues((current) => ({ ...current, a }))} min={0} step={0.25} />}
         {(mixKind === 'reflect-horizontal' || mixKind === 'reflect-vertical') && <NumericField label="c" value={mixValues.a} onChange={(a) => setMixValues((current) => ({ ...current, a }))} step={0.5} />}
-        <button className="add-step" onClick={() => setMixSteps((current) => [...current, draftStep()])}>+ {t('加入步驟', 'Add step')}</button>
+        <button className="add-step" disabled={(mixKind === 'scale-x' || mixKind === 'scale-y') && mixValues.a <= 0} onClick={() => setMixSteps((current) => [...current, draftStep()])}>+ {t('加入步驟', 'Add step')}</button>
       </div>
+      {(mixKind === 'scale-x' || mixKind === 'scale-y') && mixValues.a <= 0 && <p className="input-error">{t('伸縮倍數須大於 0；負號請以反射步驟表示。', 'Enter a positive factor; represent a negative sign as a reflection step.')}</p>}
       <div className="step-list" aria-live="polite">
         {mixSteps.length === 0 && <div className="empty-steps">{t('還未加入步驟。由上方選擇第一個變換。', 'No steps yet. Choose your first transformation above.')}</div>}
         {mixSteps.map((step, index) => {
           const stage = composeSteps(mixSteps.slice(0, index + 1));
-          return <div className="mix-step" key={step.id}>
-            <span className="step-number">{String(index + 1).padStart(2, '0')}</span>
+          return <div className={`mix-step ${playback.frame.stage === index + 1 ? 'is-active' : ''}`} key={step.id}>
+            <button className="step-number stage-jump" onClick={() => playback.seek(index + 1)} aria-label={t(`查看第 ${index + 1} 步圖像`, `View stage ${index + 1}`)}>{String(index + 1).padStart(2, '0')}</button>
             <div><strong>{stepName(step)}</strong><Formula latex={`g_{${index + 1}}(x)=${affineFormula('f', stage)}`} /></div>
             <div className="step-actions"><button disabled={index === 0} onClick={() => moveStep(index, -1)} aria-label={t('向上移動', 'Move up')}>↑</button><button disabled={index === mixSteps.length - 1} onClick={() => moveStep(index, 1)} aria-label={t('向下移動', 'Move down')}>↓</button><button onClick={() => setMixSteps((current) => current.filter((item) => item.id !== step.id))} aria-label={t('刪除步驟', 'Remove step')}>×</button></div>
           </div>;
@@ -323,6 +330,12 @@ function App() {
           <p className="input-help">{t('支援 DSE 常用 k(x-p)^2+q、^、sqrt(x)、abs(x)、sin(x)、log(x)；可輸入 f(x)= 或 y=。', 'Supports DSE-style k(x-p)^2+q, ^, sqrt(x), abs(x), sin(x), log(x); f(x)= or y= also work.')}</p>
           {!compiled.valid && <div className="input-error">{compiled.message}</div>}
           <div className="formula-preview"><Formula latex={`f(x)=${rawLatex}`} block /></div>
+          <div className="math-mode-controls">
+            <label>{t('三角函數單位', 'Trigonometric unit')}<select value={mathOptions.angleUnit} onChange={(event) => setMathOptions((current) => ({ ...current, angleUnit: event.target.value as MathOptions['angleUnit'] }))}><option value="radians">{t('弧度 rad', 'Radians')}</option><option value="degrees">{t('角度 °', 'Degrees')}</option></select></label>
+            <label>{t('log(x) 的底數', 'Base of log(x)')}<select value={mathOptions.logBase} onChange={(event) => setMathOptions((current) => ({ ...current, logBase: event.target.value as MathOptions['logBase'] }))}><option value="10">10 · DSE</option><option value="e">e</option></select></label>
+            <p className="input-help">{t('ln(x) 固定為自然對數；log(x,b) 可指定底數。圖像只顯示實數定義域。常數須設定數值，不能唯一繪出未指定參數的圖像。', 'ln(x) is always natural log; log(x,b) sets its base. Only the real domain is plotted. Unassigned parameters have no unique numerical graph.')}</p>
+          </div>
+          {compiled.valid && <div className="numeric-function-preview"><small>{t('實際繪圖函數（代入常數後）', 'Actual plotted function (constants substituted)')}</small><Formula latex={`f(x)=${compiled.numericLatex}`} block /></div>}
           <div className="example-row" aria-label={t('函數例子', 'Function examples')}>
             {examples.map((example) => <button key={example.value} className={expression === example.value ? 'selected' : ''} onClick={() => setExpression(example.value)}>{zh ? example.zh : example.en}</button>)}
           </div>
@@ -347,6 +360,7 @@ function App() {
             const steps = stepsFor(item.id);
             const affine = composeSteps(steps);
             const lesson = lessonFor(item.id);
+            const validTransform = affine.ax !== 0 && affine.ay !== 0 && Object.values(affine).every(Number.isFinite) && steps.every((step) => !step.kind.startsWith('scale-') || (step.factor ?? 1) > 0);
             return <section className={`chapter-section chapter-${item.id}`} id={`part-${item.id}`} key={item.id} aria-labelledby={`chapter-title-${item.id}`}>
               <div className="chapter-rail"><span>{item.index}</span><div><b>{t('完整工作區', 'Full workspace')}</b><small>{t('所有控制、公式與圖像均在此保留。', 'Controls, formulae, and graph remain open here.')}</small></div></div>
               <section className="lesson-card">
@@ -363,15 +377,17 @@ function App() {
               <section className="formula-strip">
                 <div><small>{t('起點', 'Start')}</small><Formula latex={`f(x)=${rawLatex}`} block /></div>
                 <span className="formula-arrow">→</span>
-                <div className="result-formula"><small>{t('本 Part 結果', 'This part result')}</small><Formula latex={`g(x)=${affineFormula('f', affine)}`} block /></div>
+                <div className="result-formula"><small>{t('本 Part 最終結果', 'This part final result')}</small>{validTransform ? <Formula latex={`g(x)=${affineFormula('f', affine)}`} block /> : <span>{t('請修正伸縮倍數；或變換已超出數值範圍。', 'Correct the factors, or the transformation exceeds numerical range.')}</span>}</div>
               </section>
 
-              <GraphCanvas evaluator={compiled.evaluator} steps={steps} range={range} onRangeChange={setRange} showIntermediate={showIntermediate} originalAsymptotes={asymptotes} language={language} />
+              {item.id === 'mix' && <AnimationControls steps={mixSteps} language={language} {...playback} />}
+              {compiled.valid && validTransform ? <GraphCanvas evaluator={compiled.evaluator} steps={steps} range={range} onRangeChange={setRange} showIntermediate={showIntermediate} originalAsymptotes={asymptotes} language={language} animation={item.id === 'mix' ? playback.frame : undefined} /> : <div className="input-error">{compiled.message ?? t('請輸入有效且大於 0 的伸縮倍數，或減少極端變換。', 'Enter valid positive factors or reduce extreme transformations.')}</div>}
+              {item.id === 'mix' && <MixedGuide steps={mixSteps} language={language} constants={constants} mathOptions={mathOptions} onApply={setMixSteps} activeStage={playback.frame.stage} onStageSelect={playback.seek} />}
             </section>;
           })}
 
           <section className="exact-note">
-            <span>∴</span><p>{t('圖像標記以符號表示：X₁… 為 x 截距、Y 為 y 截距、MAX / MIN 為極值、I 為拐點。相應精確關係可由各 Part 上方的 LaTeX 函數式直接讀取；漸近線以點線標示。', 'Graph labels are symbolic: X₁… are x-intercepts, Y is the y-intercept, MAX / MIN are extrema, and I marks inflection. Their exact relationships are read from each part’s LaTeX function formula above; asymptotes are dotted.')}</p>
+            <span>∴</span><p>{t('公式及點座標變換由同一套運算產生；圖像以有限的自適應實數取樣繪製。標記及切線為數值近似，漸近線只在可辨認的函數類型中偵測；沒有標記不代表不存在。可開啟各圖的座標核對面板，或放大視窗檢查極窄與高頻細節。', 'Formulae and coordinate mappings share one transformation engine; curves use finite adaptive real sampling. Features and tangents are numerical approximations, and asymptotes are detected for recognised function types only. An absent label does not prove absence. Open the coordinate inspector or zoom in on narrow and high-frequency details.')}</p>
           </section>
         </div>
       </section>

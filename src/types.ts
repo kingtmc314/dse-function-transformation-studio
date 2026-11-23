@@ -33,4 +33,15 @@ export interface GraphAffine {
 export interface Asymptotes {
   vertical?: number;
   horizontal?: number;
+  verticals?: number[];
+  horizontals?: number[];
+  obliques?: Array<{ slope: number; intercept: number }>;
+  holes?: Array<{ x: number; y: number }>;
+}
+
+export interface AnimationFrame {
+  from: GraphAffine;
+  to: GraphAffine;
+  progress: number;
+  stage: number;
 }
