@@ -28,4 +28,4 @@
 
 - [x] **全部程式存在 GitHub**：沿用 `kingtmc314/dse-function-transformation-studio`，完整保存五章介面、數學核心、混合變換拆解與動畫、樣式、測試及 pnpm 鎖定檔；保留既有 main 歷史與並行修改。部署前 103 項回歸測試及靜態建置通過。
 
-- [ ] **在 Vercel 部署**：將上述 GitHub 儲存庫連接到使用者的 Vercel 團隊，以最新 main 建置並完成正式部署；核對主頁與必要靜態資產可正常載入，提供正式網站網址，讓後續 main 推送能自動部署。不替換既有 Manus 公開網域，也不新增網站不需要的資料庫。
+- [x] **在 Vercel 部署**：將上述 GitHub 儲存庫連接到使用者的 Vercel 團隊，以最新 main 建置並完成正式部署；核對主頁與必要靜態資產可正常載入，提供正式網站網址，讓後續 main 推送能自動部署。不替換既有 Manus 公開網域，也不新增網站不需要的資料庫。正式網址為 `https://dse-function-transformation-studio.vercel.app`；首次正式部署 `dpl_2BXHuVoz5PF7JbrEWnRLBNFDbpmK` 已 READY，匿名主頁及 23 項圖示、JS、CSS、數學字型與路由資產均回應 HTTP 200。正式網址不要求 Vercel 登入，預覽維持登入保護；`vercel.json` 保存安裝／測試／建置設定，每次部署先跑現有回歸測試再建置。
